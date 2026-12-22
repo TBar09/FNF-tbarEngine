@@ -73,7 +73,7 @@ class Project extends HXProject {
 		/*
 		 * Allows for hscript support & access to the hscript-improved library.
 		 */
-		setDefine("HSCRIPT_ALLOWED");
+		//setDefine("HSCRIPT_ALLOWED");
 
 		if(defined("HSCRIPT_ALLOWED")) {
 			/*
@@ -307,8 +307,8 @@ class Project extends HXProject {
 		addMacro("allowPackage('flash')");
 		addMacro("include('my.pack')");
 
-		addMacro("backend.system.macros.IncludeMacro.compile()");
-		addMacro("backend.system.macros.CompilerMacro.compile()");
+		addMacro("funkin.backend.system.macros.IncludeMacro.compile()");
+		addMacro("funkin.backend.system.macros.CompilerMacro.compile()");
 
 		/* __________________________ Haxedefines __________________________ */
 

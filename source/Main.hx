@@ -4,7 +4,7 @@ package;
 import android.content.Context;
 #end
 
-import backend.debug.FPSCounter;
+import funkin.backend.debug.FPSCounter;
 
 import lime.app.Application;
 import flixel.graphics.FlxGraphic;
@@ -16,7 +16,6 @@ import openfl.Lib;
 import openfl.display.Sprite;
 import openfl.events.Event;
 import openfl.display.StageScaleMode;
-import states.TitleState;
 
 #if linux
 import lime.graphics.Image;
@@ -37,13 +36,13 @@ import haxe.CallStack;
 class Main extends Sprite
 {
 	public static final game = {
-		width: 1280, 				// WINDOW width
-		height: 720, 				// WINDOW height
-		initialState: TitleState, 	// initial game state
-		zoom: -1.0, 				// game state bounds
-		framerate: 60, 				// default framerate
-		skipSplash: true, 			// if the default flixel splash screen should be skipped
-		startFullscreen: false 		// if the game should start at fullscreen mode
+		width: 1280, 								// WINDOW width
+		height: 720, 								// WINDOW height
+		initialState: funkin.states.TitleState, 	// initial game state
+		zoom: -1.0, 								// game state bounds
+		framerate: 60, 								// default framerate
+		skipSplash: true,							// if the default flixel splash screen should be skipped
+		startFullscreen: false 						// if the game should start at fullscreen mode
 	};
 	public static final versions = {
 		funkin: "0.2.8", //FNF version
@@ -124,11 +123,11 @@ class Main extends Sprite
 
 	static inline function beforeGameInit() {
 		//Custom trace logs
-		backend.system.Log.__log__init__();
+		funkin.backend.system.Log.__log__init__();
 
 		//Lua callback handler
 		#if LUA_ALLOWED
-		Lua.set_callbacks_function(cpp.Callable.fromStaticFunction(psychlua.backend.CallbackHandler.call));
+		Lua.set_callbacks_function(cpp.Callable.fromStaticFunction(funkin.psychlua.backend.CallbackHandler.call));
 		#end
 
 		//Controls
@@ -137,7 +136,7 @@ class Main extends Sprite
 
 		//Online data
 		#if CHECK_FOR_UPDATES
-		backend.util.OnlineUtil.loadOnlineData();
+		funkin.backend.util.OnlineUtil.loadOnlineData();
 		#end
 
 		//Achievements
@@ -254,7 +253,7 @@ class FridayGame extends FlxGame
 		}
 
 		flixel.addons.transition.FlxTransitionableState.skipNextTransOut = true;
-		FlxG.switchState(new backend.debug.CrashHandlerState(FlxG.state, errMsg, e.message));
+		FlxG.switchState(new funkin.backend.debug.CrashHandlerState(FlxG.state, errMsg, e.message));
 	}
 }
 #else

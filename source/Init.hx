@@ -3,10 +3,10 @@ package;
 import flixel.FlxState;
 import openfl.display.Sprite;
 #if(GLOBAL_SCRIPTS && HSCRIPT_ALLOWED) 
-import backend.scripts.GlobalScript;
+import funkin.backend.scripts.GlobalScript;
 #end
 #if(MODS_ALLOWED && DISCORD_ALLOWED)
-import backend.util.DiscordClient;
+import funkin.backend.util.DiscordClient;
 #end
 
 /*

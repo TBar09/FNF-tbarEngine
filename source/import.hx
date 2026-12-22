@@ -1,7 +1,7 @@
 #if !macro
 //Discord API
 #if DISCORD_ALLOWED
-import backend.util.DiscordClient;
+import funkin.backend.util.DiscordClient;
 #end
 
 //Lua API
@@ -16,27 +16,27 @@ import flxanimate.*;
 
 //Psych Classes
 #if ACHIEVEMENTS_ALLOWED
-import backend.Achievements;
+import funkin.backend.Achievements;
 #end
 
-import backend.system.Mods;
-import backend.system.Paths;
-import backend.system.Controls;
-import backend.system.Conductor;
-import backend.system.ClientPrefs;
-import backend.system.MusicBeatState;
-import backend.system.MusicBeatSubstate;
+import funkin.backend.system.Mods;
+import funkin.backend.system.Paths;
+import funkin.backend.system.Controls;
+import funkin.backend.system.Conductor;
+import funkin.backend.system.ClientPrefs;
+import funkin.backend.system.MusicBeatState;
+import funkin.backend.system.MusicBeatSubstate;
 
-import backend.util.CoolUtil;
-import backend.CustomFadeTransition;
-import backend.BaseStage;
-import backend.Difficulty;
+import funkin.backend.util.CoolUtil;
+import funkin.backend.CustomFadeTransition;
+import funkin.backend.BaseStage;
+import funkin.backend.Difficulty;
 
-import objects.Alphabet;
-import objects.BGSprite;
+import funkin.objects.Alphabet;
+import funkin.objects.BGSprite;
 
-import states.PlayState;
-import states.LoadingState;
+import funkin.states.PlayState;
+import funkin.states.LoadingState;
 
 //System classes
 #if sys
@@ -65,7 +65,7 @@ import flixel.tweens.FlxTween;
 import flixel.group.FlxSpriteGroup;
 import flixel.group.FlxGroup.FlxTypedGroup;
 
-import backend.system.Log.*;
+import funkin.backend.system.Log.*;
 
 using StringTools;
 #end
