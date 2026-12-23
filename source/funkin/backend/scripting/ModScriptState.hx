@@ -1,12 +1,12 @@
-package funkin.backend.scripts;
+package funkin.backend.scripting;
 
 /*
- * A "blank canvas" substate specifically made for scripts.
- * `openSubState(new ModScriptSubstate("substateScriptName"));`
+ * A "blank canvas" state specifically made for scripts.
+ * `MusicBeatState.switchState(new ModScriptState("stateName"));`
  */
-class ModScriptSubstate extends MusicBeatSubstate {
+class ModScriptState extends MusicBeatState {
 	#if SOFTCODED_STATES
-	public static var instance:ModScriptSubstate;
+	public static var instance:ModScriptState;
 	public var data:Dynamic = null;
 
 	public function new(stateName:String, ?_data:Dynamic) {

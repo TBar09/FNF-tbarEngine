@@ -364,30 +364,28 @@ class Project extends HXProject {
 			} else {
 				// All packages / classes that can be extended by scripts
 				var ALLOWED_SCRIPTABLE_CLASSES:Array<String> = [
-					//"funkin",
-					"ghostui"
+					"funkin.objects",
+					"funkin.states.stages",
+
+					"funkin.backend.BaseStage",
+					"funkin.backend.PsychCamera",
+					"funkin.backend.CustomFadeTransition",
+					"funkin.backend.system.MusicBeatState",
+					"funkin.backend.system.MusicBeatSubstate"
 				];
 
 				// All packages / classes not allowed to be extended by scripts,
 				// mostly due to issues it brings up when creating a bridge
 				var DISALLOWED_SCRIPTABLE_CLASSES:Array<String> = [
-					"ghostui.Notification", // flixel.math.FlxBasePoint has no field text/base
-					"ghostui.GhostUIWindow", // flixel.util.IFlxSignal<() -> Void> has no field dispose
-					"ghostui.GhostUIYesNoWindow", // flixel.util.IFlxSignal<() -> Void> has no field onYes/onNo
-					"ghostui.GhostUINumericStep", // flixel.util.IFlxSignal<() -> Void> has no field updateText
-					"ghostui.GhostUIDropdown", // flixel.util.IFlxSignal<() -> Void> has no field toggleShow
-
-					"ghostui.BasicUI", // Don't know how to cast ref(f64) to f64
-					"ghostui.BaseButton", // Don't know how to cast ref(f64) to f64
-
 					"funkin.psychlua",
 					"funkin.options",
-					
-					"funkin.states.stages.Template", // Type not found : BaseStage
 					"funkin.unused", // Should be obvious
 
+					"funkin.states.stages.Template", // Type not found : BaseStage
+
 					// These will be fixed; I do want these to be extendable
-					"funkin.objects.Character" // Type not found : FlxColor
+					"funkin.objects.Character", // Type not found : FlxColor
+					"funkin.objects.Note" // On static platforms, null can't be used as basic type Float
 				];
 
 				// Scan our main source folder for scriptable bridges

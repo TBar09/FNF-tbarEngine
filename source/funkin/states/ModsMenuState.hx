@@ -570,7 +570,7 @@ class ModsMenuState extends MusicBeatState
 		}
 		FlxG.camera.fade(FlxColor.BLACK, 0.5, false, function() {
 			#if(GLOBAL_SCRIPTS && HSCRIPT_ALLOWED) 
-			funkin.backend.scripts.GlobalScript.destroyModScript();
+			funkin.backend.scripting.GlobalScript.destroyModScript();
 			#end
 			FlxG.resetGame();
 		}, false);

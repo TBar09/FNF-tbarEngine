@@ -60,8 +60,8 @@ class HScript implements ScriptInterface {
 
 		//T-Bar Engine specific classes
 		#if(SOFTCODED_STATES && HSCRIPT_ALLOWED)
-		"ModScriptState" => funkin.backend.scripts.ModScriptState,
-		"ModScriptSubstate" => funkin.backend.scripts.ModScriptSubstate,
+		"ModScriptState" => funkin.backend.scripting.ModScriptState,
+		"ModScriptSubstate" => funkin.backend.scripting.ModScriptSubstate,
 		"MusicBeatState" => funkin.backend.system.MusicBeatState,
 		"MusicBeatSubstate" => funkin.backend.system.MusicBeatSubstate,
 		#end

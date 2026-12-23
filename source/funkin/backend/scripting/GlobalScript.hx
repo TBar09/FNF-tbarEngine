@@ -1,4 +1,4 @@
-package funkin.backend.scripts;
+package funkin.backend.scripting;
 
 import flixel.FlxG;
 #if sys
