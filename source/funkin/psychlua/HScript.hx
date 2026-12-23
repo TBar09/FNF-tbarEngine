@@ -1,10 +1,11 @@
 package funkin.psychlua;
 
 #if HSCRIPT_ALLOWED
-import hscript.Printer;
-import hscript.Interp;
-import hscript.Parser;
-import hscript.Expr;
+import hxscript.runtime.Interp;
+import hxscript.syntax.Parser;
+import hxscript.syntax.Expr;
+
+import hxscript.setup.Defines;
 #end
 
 import flixel.FlxG;
@@ -35,13 +36,7 @@ class HScript implements ScriptInterface {
 	 * These variables are free to be edited to allow for custom pre-imported classes.
 	 */
     public static var classes:Map<String, Dynamic> = [
-		//Base level haxe classes. Not recommended to edit these!
-		"Math" => Math, "Std" => Std,
-		"StringTools" => StringTools,
-		"Reflect" => Reflect, 'Type' => Type,
-		'Date' => Date, 'DateTools' => DateTools,
 		#if sys
-		'Sys' => Sys,
 		"File" => sys.io.File,
 		"FileSystem" => sys.FileSystem,
 		#end
@@ -62,7 +57,6 @@ class HScript implements ScriptInterface {
 		"Character" => funkin.objects.Character,
 		"CoolUtil"	=> funkin.backend.util.CoolUtil,
 		"ClientPrefs" => funkin.backend.system.ClientPrefs,
-		"Main" => Main, "Init" => Init, //Base level classes in Psych
 
 		//T-Bar Engine specific classes
 		#if(SOFTCODED_STATES && HSCRIPT_ALLOWED)
@@ -97,9 +91,9 @@ class HScript implements ScriptInterface {
 		"ShaderFilter"	=> openfl.filters.ShaderFilter,
 
 		//Abstracts
-		"FlxPoint" => LuaUtils.getMacroAbstractClass("flixel.math.FlxPoint"),
-		"FlxAxes" => LuaUtils.getMacroAbstractClass("flixel.util.FlxAxes"),
-		"FlxColor" => LuaUtils.getMacroAbstractClass("flixel.util.FlxColor")
+		"FlxPoint" => LuaUtils.resolveAbstract("flixel.math.FlxPoint"),
+		"FlxAxes" => LuaUtils.resolveAbstract("flixel.util.FlxAxes"),
+		"FlxColor" => LuaUtils.resolveAbstract("flixel.util.FlxColor")
     ];
 
 	/*
@@ -113,13 +107,21 @@ class HScript implements ScriptInterface {
     public var expr:Expr;
 
 	public var variables(get, never):Map<String, Dynamic>;
-	public inline function get_variables() return interp.variables;
+	public var parent(get, set):Dynamic;
 
     public var scriptName:String;
 	public var modFolder:Null<String>;
 
 	//Scripts attached to this script. You can make some goofy chains with this.
 	public var subScripts:Array<HScript> = [];
+
+	/**
+	 * Ran right when the engine is opened. Initializes things like blacklisted classes
+	 * and Shims. 
+	 */
+	public static inline function init() {
+		hxscript.setup.Boot.ensure();
+	}
 
 	/**
 	 * Creates a new haxe script instance that runs interpreted haxe code.
@@ -137,7 +139,9 @@ class HScript implements ScriptInterface {
 
         if(parser == null) initParser();
 		if(interp == null) initInterp();
-        scriptName = path;
+
+        this.scriptName = path;
+		this._errorType = _errorType;
 
 		#if MODS_ALLOWED
 		if(scriptName != null && scriptName.length > 0)
@@ -148,38 +152,42 @@ class HScript implements ScriptInterface {
 		}
 		#end
 
+		this.parent = (parentClass != null ? parentClass : LuaUtils.getHScriptScriptObject());
+		this.preset();
+
 		try {
 			parser.line = 1; //Reset the parser position.
-			expr = parser.parseString(FileUtil.getText(path), path);
-
-			interp.variables.set("this", this);
-			for(varToBring => val in classes) interp.variables.set(varToBring, val);
-
-			this.setParent((parentClass != null ? parentClass : LuaUtils.getHScriptScriptObject()));
-			addHScriptExtras(this.interp, LuaUtils.isPlayStateScript(interp.scriptObject));
-
-			interp.variables.set("getModSetting", function(saveTag:String, ?modName:String = null) {
-				if(modName == null) {
-					if(this.modFolder == null) {
-						LuaUtils.hxTrace('getModSetting: Argument #2 is null and script is not inside a packed Mod folder!', 0xFFFF0000);
-						return null;
-					}
-					modName = this.modFolder;
-				}
-				return LuaUtils.getModSetting(saveTag, modName);
-			});
+			expr = parser.parseScript(FileUtil.getText(path), path);
 
 			interp.execute(expr);
 			call("onCreate", []);
 		} catch(e) {
-			switch(_errorType) {
-				case WINDOW:
-					CoolUtil.windowAlert('Error on Haxe Script!', 'Error on haxe script.\n${e.toString()}');
-				case TRACE:
-					trace('Error on haxe script: \n${e.toString()}');
-				default:
-			}
+			onError(e);
 		}
+	}
+
+	public function preset() {
+		interp.variables.set("this", this);
+		for(varToBring => val in classes) {
+			interp.variables.set(varToBring, val);
+		}
+
+		addHScriptExtras(this.interp, LuaUtils.isPlayStateScript(interp.parent));
+
+		interp.variables.set("include", function(scriptPath:String):Bool {
+			return this.hIncludeScript(scriptPath);
+		});
+
+		interp.variables.set("getModSetting", function(saveTag:String, ?modName:String = null) {
+			if(modName == null) {
+				if(this.modFolder == null) {
+					LuaUtils.hxTrace('getModSetting: Argument #2 is null and script is not inside a packed Mod folder!', 0xFFFF0000);
+					return null;
+				}
+				modName = this.modFolder;
+			}
+			return LuaUtils.getModSetting(saveTag, modName);
+		});
 	}
 
 	public static function addHScriptExtras(obj:Interp, isPlayState:Bool = false) {
@@ -225,30 +233,38 @@ class HScript implements ScriptInterface {
 			obj.variables.set('customSubstate', CustomSubstate.instance);
 			obj.variables.set('customSubstateName', CustomSubstate.name);
 		} else {
-			obj.variables.set("game", obj.scriptObject);
-			obj.variables.set('add', obj.scriptObject.add);
-			obj.variables.set('insert', obj.scriptObject.insert);
-			obj.variables.set('remove', obj.scriptObject.remove);
+			obj.variables.set("game", obj.parent);
+			obj.variables.set('add', obj.parent.add);
+			obj.variables.set('insert', obj.parent.insert);
+			obj.variables.set('remove', obj.parent.remove);
 
-			if(obj.scriptObject.variables != null) {
+			if(obj.parent.variables != null) {
 				obj.variables.set('setVar', function(name:String, value:Dynamic) {
-					obj.scriptObject.variables.set(name, value);
+					obj.parent.variables.set(name, value);
 					return value;
 				});
 				obj.variables.set('getVar', function(name:String) {
 					var result:Dynamic = null;
-					if(obj.scriptObject.variables.get(name) != null) result = obj.scriptObject.variables.get(name);
+					if(obj.parent.variables.get(name) != null) result = obj.parent.variables.get(name);
 					return result;
 				});
 				obj.variables.set('removeVar', function(name:String) {
-					if(obj.scriptObject.variables.get(name) != null) {
-						obj.scriptObject.variables.remove(name);
+					if(obj.parent.variables.get(name) != null) {
+						obj.parent.variables.remove(name);
 						return true;
 					}
 					return false;
 				});
 			}
 		}
+
+		obj.variables.set("setStaticVariable", function(name:String, value:Dynamic):Dynamic {
+			HScript.staticVariables.set(name, value);
+			return value;
+		});
+		obj.variables.set("getStaticVariable", function(name:String):Dynamic {
+			return HScript.staticVariables.get(name);
+		});
 
 		obj.variables.set("Function_Stop", LuaUtils.Function_Stop);
 		obj.variables.set("Function_Continue", LuaUtils.Function_Continue);
@@ -257,21 +273,7 @@ class HScript implements ScriptInterface {
 		obj.variables.set("Function_StopAll", LuaUtils.Function_StopAll);
 
 		//TODO: replace this with "$type". This should work for now
-		obj.variables.set("__type__", function(target:Dynamic):String {
-			return switch(Type.typeof(target)) {
-				case TInt: "Int";
-				case TFloat: "Float";
-				case TBool: "Bool";
-				case TObject: "Object";
-				case TFunction: "Function";
-				case TClass(clsInst): //also houses "String". TODO: Support for scripted classes & enums
-					Type.getClassName(clsInst);
-				case TEnum(enmInst):
-					Type.getEnumName(enmInst);
-				case TUnknown: "Unknown";
-				default: "Null";
-			}
-		});
+		obj.variables.set("__type__", LuaUtils.typeof);
 
 		obj.variables.set("debugPrint", function(text:Dynamic = "", color:FlxColor = null) {
 			#if(LUA_ALLOWED || HSCRIPT_ALLOWED)
@@ -390,10 +392,12 @@ class HScript implements ScriptInterface {
 
 	//CALLBACKS FOR HSCRIPT
 
-	var _librariesAllowed:Bool = true;
-	function onImportFailed(cl:Array<String>, classAlias:Null<String>):Bool {
-		if(_librariesAllowed) { //Custom hscript libraries
-			var scriptPath = Paths.getScriptPath("libraries/" + cl.join("/") + Paths.HSCRIPT_EXT, this.modFolder);
+	var librariesAllowed:Bool = true;
+	function hIncludeScript(scriptPath:String):Bool {
+		var scriptPathSplit:Array<String> = scriptPath.split('.');
+
+		if(librariesAllowed) { //Custom hscript libraries
+			var scriptPath = Paths.getScriptPath("libraries/" + scriptPathSplit.join("/") + Paths.HSCRIPT_EXT, this.modFolder);
 			if(FileUtil.exists(scriptPath)) {
 				return _includeSubscript(scriptPath, true);
 			}
@@ -402,42 +406,51 @@ class HScript implements ScriptInterface {
 		return false;
 	}
 
-    function onHaxeTrace(v:Dynamic) {
-		var posInfos = interp.posInfos();
-		Log.trace(Std.string(v), {fileName: posInfos.fileName, lineNumber: posInfos.lineNumber, className: null, methodName: null});
-    }
+	var _errorType:ErrorType;
+	function onError(e:Dynamic) {
+		var errStr:String = this.errorToString(e);
 
-    function onError(e:Error) {
-		LuaUtils.hxTrace(Printer.errorToString(e), 0xFFFF0000);
-    }
+		switch(_errorType) {
+			case WINDOW:
+				funkin.backend.util.NativeUtil.alert('Error on Haxe Script!', 'Error on haxe script.\n${errStr}');
+			case TRACE:
+				error('Error on haxe script: \n${errStr}');
+			default:
+		}
+	}
 
-	function onWarn(e:Error) {
-		LuaUtils.hxTrace("[WARNING] " + Printer.errorToString(e), 0xFFFFFF00);
+	public function errorToString(e:Dynamic):String {
+		@:privateAccess var posDetails:String = '${interp.origin}:${interp.position.line}: ';
+		var errDetails:String = "[No error]";
+
+		if(e is haxe.ValueException) //Value error
+		{
+			errDetails = Std.string(cast(e, haxe.ValueException).value);
+		}
+		else if(e is hxscript.error.ParserException) //Parser error
+		{
+			posDetails = ''; //Parser errors have their pos info already
+			errDetails = cast(e, hxscript.error.ParserException).toString();
+		}
+		else if(e is hxscript.error.InterpException) //Interp error
+		{
+			@:privateAccess errDetails = cast(e, hxscript.error.InterpException).get_message();
+		}
+		else //Custom
+		{
+			errDetails = Std.string(e);
+		}
+
+		return posDetails + errDetails;
 	}
 
 	//BACKEND FUNCTIONS
-
-	public function setPublicMap(map:Map<String, Dynamic>) {
-		if(interp != null) interp.publicVariables = map;
-		return this;
-	}
-
-	public function setParent(parent:Dynamic) {
-		if(interp != null) {
-			interp.scriptObject = parent;
-			if(parent.variables != null) interp.publicVariables = parent.variables;
-		}
-		return this;
-	}
-
-	public inline function getParent():Dynamic
-		return interp.scriptObject;
 
 	function _includeSubscript(path:String, absolute:Bool = false):Bool {
 		var scriptPath = (absolute ? path : Paths.getScriptPath(path, this.modFolder));
 
 		if(FileUtil.exists(scriptPath)) {
-			var hscriptToPush = new HScript(scriptPath, this.getParent(), true, TRACE);
+			var hscriptToPush = new HScript(scriptPath, this.parent, true, TRACE);
 			hscriptToPush.call("onScriptImported", [this]);
 			subScripts.push(hscriptToPush);
 			return true;
@@ -448,41 +461,15 @@ class HScript implements ScriptInterface {
 	}
 
 	public function initParser() {
-		parser = new hscript.Parser();
-		parser.allowJSON = parser.allowMetadata = parser.allowTypes = parser.allowRegex = true;
-		parser.preprocessorValues = LuaUtils.getHScriptPreprocessors();
+		parser = new Parser();
+		parser.allowJSON = parser.allowMetadata = parser.allowTypes = true;
+		parser.preprocessorValues = LuaUtils.getDefines();
 	}
 
 	public function initInterp() {
-		interp = new Interp();
-		interp.allowStaticVariables = interp.allowPublicVariables = true;
-		interp.staticVariables = staticVariables;
-
-		interp.onMetadata = onMetadata;
-		interp.errorHandler = onError;
-		interp.warnHandler = onWarn;
-		interp.importFailedCallback = onImportFailed;
-	}
-
-	/*
-	 * All of the custom metadatas (@:exampleMeta) that can be used in hscript.
-	 */
-	public function onMetadata(name:String, args:Array<Expr>, exp:Expr) {
-		switch(name) {
-			case ":ignoreException": this.parser.resumeErrors = true;
-			case ":noDebug": this.interp.errorHandler = (e) -> {};
-			case ":noLibraries": this._librariesAllowed = false;
-			case ":include": //legacy importScript from older versions
-				var _isAbsolute:Bool = false;
-				if(args.length > 1) _isAbsolute = switch(args[1].e) { case EIdent(abs): (abs.trim() == "true"); default: false; }
-
-				switch(args[0].e) {
-					case EConst(CString(scriptPath)): _includeSubscript(Std.string(scriptPath.trim()), _isAbsolute);
-					default: //nothing
-				}
-				return null;
-		}
-		return null;
+		interp = new Interp(null, null);
+		interp.setDefaults();
+		interp.defineGlobals = true; //This allows for calling something that is defined later in the script.
 	}
 
 	//SCRIPT CALLBACKS
@@ -497,13 +484,16 @@ class HScript implements ScriptInterface {
 
 		expr = null;
 		interp = null;
+		parser = null;
 	}
 
-	public function get(name:String):Dynamic
+	public function get(name:String):Dynamic {
 		return (interp != null ? interp.variables.get(name) : null);
+	}
 
-	public function set(variable:String, data:Dynamic)
+	public function set(variable:String, data:Dynamic) {
 		if(interp != null) interp.variables.set(variable, data);
+	}
 
 	public function call(func:String, args:Array<Dynamic>):Dynamic {
 		if(interp == null) return null;
@@ -511,6 +501,35 @@ class HScript implements ScriptInterface {
 		var functionVar = interp.variables.get(func);
 		if(functionVar == null || !Reflect.isFunction(functionVar)) return null;
 		return (args != null && args.length > 0) ? Reflect.callMethod(null, functionVar, args) : functionVar();
+	}
+
+	// Accessors
+
+	public inline function get_variables():Map<String, Dynamic> {
+		@:privateAccess return interp.variables.held;
+	}
+
+	public inline function get_parent():Dynamic {
+		return this.interp.parent;
+	}
+
+	public function set_parent(val:Dynamic):Dynamic {
+		if(this.interp != null) {
+			this.interp.parent = val;
+
+			if(this.interp.parent.variables != null)
+			{
+				this.interp.variables.set("setPublicVariable", function(name:String, value:Dynamic):Dynamic {
+					this.interp.parent.variables.set(name, value);
+					return value;
+				});
+				this.interp.variables.set("getPublicVariable", function(name:String):Dynamic {
+					return this.interp.parent.variables.get(name);
+				});
+			}
+		}
+
+		return this.interp.parent;
 	}
 }
 
@@ -533,9 +552,9 @@ class HaxeCode extends HScript {
 	#end
 
 	#if LUA_ALLOWED
-	override public function new(?parent:FunkinLua)
+	override public function new(?luaParent:FunkinLua)
 	#else
-	override public function new(?parent:Dynamic)
+	override public function new(?luaParent:Dynamic)
 	#end
 	{
 		super(null, null, false, WINDOW); //legally forced to put this by the haxe gods
@@ -544,8 +563,8 @@ class HaxeCode extends HScript {
 		if(parser == null) this.initParser();
 		if(interp == null) this.initInterp();
 
-		if(FlxG.state is PlayState) this.setParent(PlayState.instance);
-		else this.setParent(LuaUtils.getHScriptScriptObject());
+		if(FlxG.state is PlayState) this.parent = PlayState.instance;
+		else this.parent = LuaUtils.getHScriptScriptObject();
 
 		for(key => value in HScript.classes) interp.variables.set(key, value);
 
@@ -553,34 +572,22 @@ class HaxeCode extends HScript {
 		interp.variables.set('Alphabet', funkin.objects.Alphabet);
 		interp.variables.set('CustomSubstate', funkin.psychlua.backend.CustomSubstate);
 
-		HScript.addHScriptExtras(interp, LuaUtils.isPlayStateScript(interp.scriptObject));
+		HScript.addHScriptExtras(interp, LuaUtils.isPlayStateScript(interp.parent));
 
-		if(parent != null) {
-			this.parentLua = parent;
-			interp.variables.set('parentLua', #if LUA_ALLOWED parent #else null #end);
-			interp.variables.set('scriptName', #if LUA_ALLOWED parent.scriptName #else null #end);
+		if(luaParent != null) {
+			this.parentLua = luaParent;
+			interp.variables.set('parentLua', #if LUA_ALLOWED luaParent #else null #end);
+			interp.variables.set('scriptName', #if LUA_ALLOWED luaParent.scriptName #else null #end);
 		}
 		#end
 	}
 
 	#if HSCRIPT_ALLOWED
-	override function initInterp() {
-		interp = new Interp();
-		interp.onMetadata = this.onMetadata;
-		interp.importFailedCallback = this.onImportFailed;
-	}
-
 	public function execute(codeToRun:String):Dynamic {
 		if(parser == null) initParser();
 		parser.line = 1;
 
-		return interp.execute(parser.parseString(codeToRun, (parentLua != null ? '${parentLua.scriptName}:runHaxeCode' : 'hscript')));
-	}
-
-	public override function stop() {
-		expr = null;
-		interp = null;
-		parser = null;
+		return interp.execute(parser.parseScript(codeToRun, (parentLua != null ? '${parentLua.scriptName}:runHaxeCode' : 'hscript')));
 	}
 	#end
 
@@ -591,10 +598,13 @@ class HaxeCode extends HScript {
 		funk.addLocalCallback("runHaxeCode", function(codeToRun:String):Dynamic {
 			var returnVal:Dynamic = null;
 			#if HSCRIPT_ALLOWED
-			try {
+			try
+			{
 				returnVal = funk.hscript.execute(codeToRun);
 				return (LuaUtils.isLuaSupported(returnVal) ? returnVal : null);
-			} catch(e:Dynamic) {
+			}
+			catch(e:Dynamic)
+			{
 				FunkinLua.luaTrace('${funk.scriptName}:${funk.lastCalledFunction} - $e', false, false, FlxColor.RED);
 			}
 			#else
@@ -610,9 +620,12 @@ class HaxeCode extends HScript {
 				return null;
 			}
 
-			try {
+			try
+			{
 				return funk.hscript.call(funcToRun, funcArgs);
-			} catch(e:Dynamic) {
+			}
+			catch(e:Dynamic)
+			{
 				FunkinLua.luaTrace('${funk.scriptName}:${funk.lastCalledFunction} - $e', false, false, FlxColor.RED);
 			}
 			#else
@@ -631,20 +644,23 @@ class HaxeCode extends HScript {
 			else if(libName == null) libName = '';
 
 			var classObj:Dynamic = Type.resolveClass(str + libName);
-			if(classObj == null) classObj = LuaUtils.getMacroAbstractClass(str + libName); //If the class doesn't exist, then it checks for an hscript generated abstract class
+			if(classObj == null) classObj = LuaUtils.resolveAbstract(str + libName); //If the class doesn't exist, then it checks for an hscript generated abstract class
 			if(classObj == null) classObj = Type.resolveEnum(str + libName); //If the class STILL doesn't exist, then it checks for an enum
 
-			try {
+			try
+			{
 				if(classObj != null)
 					funk.hscript.variables.set(libName, classObj);
 				else
 					FunkinLua.luaTrace("addHaxeLibrary: Library \"" + (str + libName) + "\" does not exist!", false, false, FlxColor.RED);
 
-			} catch(e:Dynamic) {
+			}
+			catch(e:Dynamic)
+			{
 				FunkinLua.luaTrace('${funk.scriptName}:${funk.lastCalledFunction} - $e', false, false, FlxColor.RED);
 			}
-			FunkinLua.luaTrace("addHaxeLibrary is deprecated! Import classes using the \"import\" keyword instead!", false, true);
 
+			FunkinLua.luaTrace("addHaxeLibrary is deprecated! Import classes using the \"import\" keyword instead!", false, true);
 			#else
 			FunkinLua.luaTrace("addHaxeLibrary: HScript isn't supported on this platform!", false, false, FlxColor.RED);
 			#end

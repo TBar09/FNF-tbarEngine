@@ -73,7 +73,7 @@ class Project extends HXProject {
 		/*
 		 * Allows for hscript support & access to the hscript-improved library.
 		 */
-		//setDefine("HSCRIPT_ALLOWED");
+		setDefine("HSCRIPT_ALLOWED");
 
 		if(defined("HSCRIPT_ALLOWED")) {
 			/*
@@ -82,14 +82,33 @@ class Project extends HXProject {
 			setDefine("SOFTCODED_STATES");
 
 			/*
-			 * Allows for creating custom classes using HScript. Increases compile time.
+			 * Allows for scripts to access abstracts / enum abstracts.
+			 * Increases compile time.
 			 */
-			setDefine("CUSTOM_CLASSES");
+			setDefine("HSCRIPT_ABSTRACTS_ALLOWED");
 
 			/*
-			 * Adds global scripts, which always run until their respective modpack is disabled.
+			 * Allows for scripted classes to extend compiled classes using HScript.
+			 * Increases compile time.
+			 */
+			setDefine("HSCRIPT_SCRIPTABLE_CLASSES");
+
+			/*
+			 * Adds global scripts, which always run until their
+			 * respective modpack is disabled.
 			 */
 			setDefine("GLOBAL_SCRIPTS");
+
+			/*
+			 * HxScript is different from other hscript libraries because it emulates type checking
+			 * like pure Haxe (Example: "[Type] should be [Type]" errors).
+			 *
+			 * If you prefer the dynamic system other hscript libraries use, enable this flag.
+			 *
+			 * Do note that scripted variables that use no explicit type or the `Dynamic` type still
+			 * retain the old dynamic behaviour.
+			 */
+			// setHaxeFlag("-D", "hxscript_dynamic");
 		}
 
 		/*
@@ -269,11 +288,14 @@ class Project extends HXProject {
 		addHaxelib("flixel", "5.5.0");
 		*/
 
-		addHaxelib("flixel", "5.5.0");
+		addHaxelib("flixel", "5.6.2");
 		addHaxelib("flixel-addons", "3.2.1");
 		addHaxelib("flixel-ui");
 
 		addHaxelib("tjson");
+		if(this.target != Platform.FLASH) setDefine("useTJSONParser");
+		setDefine("useTJSONPrinter");
+	
 		addHaxelib("moonchart");
 
 		if(defined("LUA_ALLOWED")) addHaxelib("linc_luajit");
@@ -293,8 +315,10 @@ class Project extends HXProject {
 
 		if(defined("AWAY3D_ALLOWED")) addHaxelib("away3d");
 		if(defined("HSCRIPT_ALLOWED")) {
-			addHaxelib("hscript-improved-dev");
-			setDefine("hscriptPos");
+			addHaxelib("hxscript");
+
+			// We use the legacy hxcpp, though it would be good to switch to libhxcpp
+			setHaxeFlag("-D", "hxscript_allow_hxcpp");
 		}
 
 		if(this.target == LINUX) setHaxeDefine("NO_PRECOMPILED_HEADERS");
@@ -305,10 +329,74 @@ class Project extends HXProject {
 		/* _________________________ Engine Macros _________________________ */
 
 		addMacro("allowPackage('flash')");
-		addMacro("include('my.pack')");
 
 		addMacro("funkin.backend.system.macros.IncludeMacro.compile()");
 		addMacro("funkin.backend.system.macros.CompilerMacro.compile()");
+
+		// Macros used by HxScript
+		if(defined("HSCRIPT_ALLOWED")) {
+			/*
+			 * Enable to see internal hxscript debug traces on compile time.
+			 *
+			 * Includes what abstracts are processed and what classes can be extended
+			 * by scripts.
+			 */
+			// setHaxeFlag("-D", "hxscript_verbose");
+
+			/*
+			 * Since Abstracts are removed and replaced by their underlying type at runtime,
+			 * scripts are unable to use them, which can be quite troublesome.
+			 *
+			 * HxScript has a macro that looks through all major libraries the project uses and 
+			 * generates a class that wraps those abstracts, making them available at runtime.
+			 *
+			 * As for abstracts in the project itself, we run a scan there manually.
+			 */
+			if(defined("HSCRIPT_ABSTRACTS_ALLOWED")) {
+				addMacro("funkin.backend.system.macros.scripting.AbstractMacro.compile()");
+			} else {
+				setHaxeFlag("-D", "hxscript_no_abstracts");
+			}
+
+			/* Scriptable classes related stuff. */
+			if(!defined("HSCRIPT_SCRIPTABLE_CLASSES")) {
+				setHaxeFlag("-D", "hxscript_no_bridges");
+			} else {
+				// All packages / classes that can be extended by scripts
+				var ALLOWED_SCRIPTABLE_CLASSES:Array<String> = [
+					//"funkin",
+					"ghostui"
+				];
+
+				// All packages / classes not allowed to be extended by scripts,
+				// mostly due to issues it brings up when creating a bridge
+				var DISALLOWED_SCRIPTABLE_CLASSES:Array<String> = [
+					"ghostui.Notification", // flixel.math.FlxBasePoint has no field text/base
+					"ghostui.GhostUIWindow", // flixel.util.IFlxSignal<() -> Void> has no field dispose
+					"ghostui.GhostUIYesNoWindow", // flixel.util.IFlxSignal<() -> Void> has no field onYes/onNo
+					"ghostui.GhostUINumericStep", // flixel.util.IFlxSignal<() -> Void> has no field updateText
+					"ghostui.GhostUIDropdown", // flixel.util.IFlxSignal<() -> Void> has no field toggleShow
+
+					"ghostui.BasicUI", // Don't know how to cast ref(f64) to f64
+					"ghostui.BaseButton", // Don't know how to cast ref(f64) to f64
+
+					"funkin.psychlua",
+					"funkin.options",
+					
+					"funkin.states.stages.Template", // Type not found : BaseStage
+					"funkin.unused", // Should be obvious
+
+					// These will be fixed; I do want these to be extendable
+					"funkin.objects.Character" // Type not found : FlxColor
+				];
+
+				// Scan our main source folder for scriptable bridges
+				setHaxeFlag("-D", "hxscript_bridge_packages", ALLOWED_SCRIPTABLE_CLASSES.join(','));
+				setHaxeFlag("-D", "hxscript_bridge_exclude", DISALLOWED_SCRIPTABLE_CLASSES.join(','));
+			}
+
+			setHaxeFlag("-D", "hxscript_no_banner");
+		}
 
 		/* __________________________ Haxedefines __________________________ */
 
@@ -356,7 +444,6 @@ class Project extends HXProject {
 		}
 
 		setHaxeFlag("-D", "no-deprecation-warnings");
-
 		setHaxeFlag("-D", "message.reporting", "classic");
 
 		/* __________________________ Custom Icons _________________________ */

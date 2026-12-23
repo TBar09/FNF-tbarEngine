@@ -23,9 +23,13 @@ class Init extends FlxState {
 		#end
 		Mods.loadTopMod();
 
-		//Global scripts
-		#if(GLOBAL_SCRIPTS && HSCRIPT_ALLOWED && MODS_ALLOWED)
+		//HScript & Global scripts
+		#if HSCRIPT_ALLOWED
+		funkin.psychlua.HScript.init();
+
+		#if(GLOBAL_SCRIPTS && MODS_ALLOWED)
 		if(!GlobalScript.globalScriptActive) GlobalScript.addGlobalScript();
+		#end
 		#end
 
 		//Discord client

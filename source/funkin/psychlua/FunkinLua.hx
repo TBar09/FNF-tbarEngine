@@ -1,6 +1,6 @@
-#if LUA_ALLOWED
 package funkin.psychlua;
 
+#if LUA_ALLOWED
 import lime.app.Application;
 import haxe.Json;
 import openfl.Lib;
@@ -289,8 +289,8 @@ class FunkinLua implements ScriptInterface {
 			var resultStr:String = Lua.tostring(lua, result);
 			if(resultStr != null && result != 0) {
 				#if windows
-				FlxG.stage.window.alert(resultStr, 'Error on lua script!');
-				trace(resultStr);
+				funkin.backend.util.NativeUtil.alert('Error on lua script!', resultStr);
+				error(resultStr);
 				#else
 				luaTrace('$scriptName\n$resultStr', true, false, FlxColor.RED);
 				#end
@@ -298,7 +298,7 @@ class FunkinLua implements ScriptInterface {
 				return;
 			}
 		} catch(e:Dynamic) {
-			trace(e);
+			error(e);
 			return;
 		}
 		//trace('lua file loaded succesfully:' + scriptName);

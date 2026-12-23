@@ -6,7 +6,7 @@ import haxe.macro.Context;
 import haxe.macro.Expr;
 #end
 
-class CompilerMacro {
+final class CompilerMacro {
 	public static var defines(get, null):Map<String, Dynamic>;
 
 	@:dox(hide) @:unreflective
@@ -19,9 +19,18 @@ class CompilerMacro {
 			HaxeCompiler.define("x86_BUILD", "1"); // Used in Psych 1.0
 		}
 
-		if(Context.defined("hscript_improved_dev")) {
-			var hscriptValue:String = Context.definedValue("hscript_improved_dev");
+		// For hscript compatability
+		if(Context.defined("HSCRIPT_SCRIPTABLE_CLASSES")) {
+			HaxeCompiler.define("CUSTOM_CLASSES", "1");
+		}
+		if(Context.defined("HSCRIPT_ABSTRACTS_ALLOWED")) {
+			HaxeCompiler.define("HSCRIPT_ABSTRACT_SUPPORT", "1");
+		}
 
+		if(Context.defined("hxscript")) {
+			var hscriptValue:String = Context.definedValue("hxscript");
+
+			HaxeCompiler.define("hscript-improved-dev", hscriptValue);
 			HaxeCompiler.define("hscript-improved", hscriptValue);
 			HaxeCompiler.define("hscript", hscriptValue);
 		}

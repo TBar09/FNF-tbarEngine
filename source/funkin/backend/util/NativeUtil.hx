@@ -4,8 +4,26 @@ package funkin.backend.util;
 import funkin.backend.external.CppBackend;
 #end
 
-class CppAPI
+#if hl
+import hl.UI;
+import haxe.EnumFlags;
+#end
+
+class NativeUtil
 {
+	/*
+	 * Window dialog box.
+	 * @param	title		The title at the top of the window box.
+	 * @param	body		The text inside of the window box.
+	 */
+	inline public static function alert(title:String, body:String) {
+		#if hl
+		UI.dialog(title, body, new EnumFlags<DialogFlags>());
+		#else
+		FlxG.stage.window.alert(body, title);
+		#end
+	}
+
 	#if(cpp && (windows || linux))
 	public static function obtainRAM():Int {
 		return CppBackend.obtainRAM();

@@ -2,10 +2,6 @@ package funkin.backend.util;
 
 import openfl.utils.Assets;
 import lime.utils.Assets as LimeAssets;
-#if hl
-import hl.UI;
-import haxe.EnumFlags;
-#end
 
 class CoolUtil
 {
@@ -169,19 +165,6 @@ class CoolUtil
 			trace('$command $folder');
 		#else
 			FlxG.log.error("Platform is not supported for CoolUtil.openFolder");
-		#end
-	}
-
-	/*
-	 * Window dialog box.
-	 * @param	title		The title at the top of the window box.
-	 * @param	body		The text inside of the window box.
-	 */
-	inline public static function windowAlert(title:String, body:String) {
-		#if hl
-		UI.dialog(title, body, new EnumFlags<DialogFlags>());
-		#else
-		FlxG.stage.window.alert(body, title);
 		#end
 	}
 

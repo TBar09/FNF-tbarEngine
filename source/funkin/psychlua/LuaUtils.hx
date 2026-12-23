@@ -10,6 +10,8 @@ import funkin.psychlua.objects.ModchartSprite;
 import flixel.util.FlxAxes;
 import openfl.display.BlendMode;
 import flixel.text.FlxText;
+
+import haxe.Constraints.IMap;
 import Type.ValueType;
 
 import funkin.substates.GameOverSubstate;
@@ -406,7 +408,7 @@ class LuaUtils
 		}
 		#end
 	}
-	
+
 	inline public static function getBuildTarget():String {
 		#if windows
 		return 'windows';
@@ -453,6 +455,104 @@ class LuaUtils
 		#else
 		return 'unknown';
 		#end
+	}
+
+	public static function typeof(obj:Dynamic):String {
+		switch(Type.typeof(obj)) {
+			case TNull: return "Null";
+			case TFloat: return "Float";
+			case TInt: return "Int";
+			case TBool: return "Bool";
+			case TFunction: return "Function";
+			case TObject:
+				var objStr:StringBuf = new StringBuf();
+				objStr.add("{ ");
+
+				for(i => field in Reflect.fields(obj)) {
+					if(i > 0) objStr.add(", ");
+
+					objStr.add(field);
+					objStr.add(" : ");
+					objStr.add(typeof(Reflect.field(obj, field)));
+				}
+
+				objStr.add(" }");
+				return objStr.toString();
+
+			case TClass(cls):
+				var clsName:String = Type.getClassName(cls);
+				switch(clsName) {
+					#if HSCRIPT_ALLOWED
+					/* Scripted Abstracts */
+					case "hxscript.types.ScriptedAbstract":
+						return "ScriptedAbstract<" + cast(obj, hxscript.types.ScriptedAbstract).name + ">";
+					case "hxscript.types.ScriptedAbstractValue":
+						return "ScriptedAbstractValue<" + cast(obj, hxscript.types.ScriptedAbstractValue).owner.name + ">";
+
+					/* Scripted Enums */
+					case "hxscript.types.ScriptedEnum":
+						return "ScriptedEnum<" + cast(obj, hxscript.types.ScriptedEnum).name + ">";
+					case "hxscript.types.ScriptedEnumValue":
+						@:privateAccess return "ScriptedEnumValue<" + cast(obj, hxscript.types.ScriptedEnumValue).base.name + ">";
+
+					/* Scripted Classes */
+					case "hxscript.types.ScriptedClass": //Scripted classes
+						return "ScriptedClass<" + cast(obj, hxscript.types.ScriptedClass).name + ">";
+					#end
+
+					case "Array":
+						return "Array<" + getArrayType(obj) + ">";
+
+					case "haxe.ds.StringMap" | "haxe.ds.IntMap" | "haxe.ds.EnumValueMap" | "haxe.ds.ObjectMap":
+						var types = getMapType(obj);
+						return "Map<" + types.key + ", " + types.value + ">";
+
+				}
+				return clsName;
+
+			case TEnum(enm): return "Enum<" + Type.getEnumName(enm) + ">";
+			default: return "Unknown";
+		}
+	}
+	
+	public static function getArrayType(arr:Array<Dynamic>):String {
+		var targetType:String = "Unknown";
+		for(item in arr) {
+			var type:String = typeof(item);
+
+			// Target type hasn't been set yet, so we're free to set it
+			if(targetType == "Unknown") targetType = type;
+			// If the current type is different from the target type and the
+			// type is not Dynamic.
+			else if(type != targetType && targetType != "Dynamic")
+			{
+				targetType = "Dynamic";
+			}
+		}
+
+		return targetType;
+	}
+
+	public static function getMapType(map:IMap<Dynamic, Dynamic>):{key:String, value:String} {
+		var targetKeyType:String = "Unknown";
+		var targetValueType:String = "Unknown";
+
+		for(item in map.keyValueIterator()) {
+			var keyType:String = typeof(item.key);
+			var valueType:String = typeof(item.value);
+
+			if(targetKeyType == "Unknown") targetKeyType = keyType;
+			else if(keyType != targetKeyType && targetKeyType != "Dynamic") {
+				targetKeyType = "Dynamic";
+			}
+
+			if(targetValueType == "Unknown") targetValueType = valueType;
+			else if(valueType != targetValueType && targetValueType != "Dynamic") {
+				targetValueType = "Dynamic";
+			}
+		}
+
+		return {key: targetKeyType, value: targetValueType};
 	}
 
 	//buncho string stuffs
@@ -589,22 +689,6 @@ class LuaUtils
 		return (FlxG.state.subState == null ? FlxG.state : FlxG.state.subState);
 	}
 	
-	/* //Nvm this is stupid
-	public static function getHScriptScriptObject() {
-		if(FlxG.state.subState == null) { //there is no substate so use the state
-			if(Reflect.hasField(FlxG.state, "instance")) 
-				return Reflect.field(FlxG.state, "instance");
-			else
-				return FlxG.state;
-		} else { //There is a substate
-			if(Reflect.hasField(FlxG.state.subState, "instance")) 
-				return Reflect.field(FlxG.state.subState, "instance");
-			else
-				return FlxG.state.subState;
-		}
-	}
-	*/
-	
 	public static inline function isPlayStateScript(obj:Dynamic):Bool {
 		return (obj is PlayState && !(obj is flixel.FlxSubState));
 	}
@@ -612,7 +696,7 @@ class LuaUtils
 	/**
 	 * Gets the hscript preprocessors for haxe scripts and runHaxeCode
 	 */
-	public static dynamic function getHScriptPreprocessors() {
+	public static dynamic function getDefines() {
 		var preprocessors:Map<String, Dynamic> = funkin.backend.system.macros.CompilerMacro.defines;
 		preprocessors.set("TBAR_ENGINE", true);
 		preprocessors.set("TBAR_ENGINE_VER", openfl.Lib.application.meta["version"]);
@@ -636,7 +720,21 @@ class LuaUtils
 	}
 
 	/**
-	 * Gets the macro class created by hscript-improved for abstracts
+	 * Resolves an abstract.
+	 * NOTE: This doesn't guarantee to work with all abstracts, just
+	 * the ones that hscript has created a shadow class for.
+	 *
+	 * @param	name		The abstract path.
+	 *
+	 * @return	The abstract shadow class.
 	 */
-	@:noUsing public static inline function getMacroAbstractClass(className:String) return Type.resolveClass('${className}_HSC');
+	public static inline function resolveAbstract(name:String):Class<#if HSCRIPT_ALLOWED hxscript.types.AbstractValue #else Dynamic #end> {
+		#if HSCRIPT_ALLOWED
+		return hxscript.types.AbstractTools.resolve(name);
+		#else
+		return null;
+		#end
+	}
+
+	@:noUsing public static inline function getMacroAbstractClass(className:String) return resolveAbstract(className);
 }
