@@ -139,7 +139,7 @@ class Project extends HXProject {
 		/*
 		 * Allows for achievements & achievement support.
 		 */
-		setDefine("VIDEOS_ALLOWED", "1", isVideosAllowed());
+		// setDefine("VIDEOS_ALLOWED", "1", isVideosAllowed());
 
 		/*
 		 * Adds the base FNF songs & assets.
@@ -362,7 +362,7 @@ class Project extends HXProject {
 			if(!defined("HSCRIPT_SCRIPTABLE_CLASSES")) {
 				setHaxeFlag("-D", "hxscript_no_bridges");
 			} else {
-				// All packages / classes that can be extended by scripts
+				/* All packages / classes that can be extended by scripts */
 				var ALLOWED_SCRIPTABLE_CLASSES:Array<String> = [
 					"funkin.objects",
 					"funkin.states.stages",
@@ -374,8 +374,12 @@ class Project extends HXProject {
 					"funkin.backend.system.MusicBeatSubstate"
 				];
 
-				// All packages / classes not allowed to be extended by scripts,
-				// mostly due to issues it brings up when creating a bridge
+				if(defined("SHADERS_ALLOWED")) ALLOWED_SCRIPTABLE_CLASSES.push("funkin.shaders.GameShader");
+
+				/*
+				 * All packages / classes not allowed to be extended by scripts,
+				 * mostly due to issues it brings up when creating a bridge
+				 */
 				var DISALLOWED_SCRIPTABLE_CLASSES:Array<String> = [
 					"funkin.psychlua",
 					"funkin.options",
@@ -385,7 +389,8 @@ class Project extends HXProject {
 
 					// These will be fixed; I do want these to be extendable
 					"funkin.objects.Character", // Type not found : FlxColor
-					"funkin.objects.Note" // On static platforms, null can't be used as basic type Float
+					"funkin.objects.Note", // On static platforms, null can't be used as basic type Float
+					"funkin.objects.FunkinVideo" // Int should be flixel.util.FlxAxes
 				];
 
 				// Scan our main source folder for scriptable bridges
@@ -446,13 +451,26 @@ class Project extends HXProject {
 
 		/* __________________________ Custom Icons _________________________ */
 
-		if(this.target == LINUX) addAssets("art/iconOG.png", "icon.png");
+		if(this.target == LINUX) addAssets("art/icons/iconOG.png", "icon.png");
 
 		// Place custom nodes like icons here (higher priority to override the HaxeFlixel icon)
-		icons.push(new Icon("art/iconOG.png", 16));
-		icons.push(new Icon("art/iconOG.png", 32));
-		icons.push(new Icon("art/iconOG.png", 64));
-		icons.push(new Icon("art/iconOG.png"));
+		icons.push(new Icon("art/icons/icon16.png", 16));
+		icons.push(new Icon("art/icons/icon32.png", 24));
+		icons.push(new Icon("art/icons/icon32.png", 32));
+		icons.push(new Icon("art/icons/icon64.png", 40));
+		icons.push(new Icon("art/icons/icon64.png", 48));
+		icons.push(new Icon("art/icons/icon64.png", 40));
+		icons.push(new Icon("art/icons/icon64.png", 64));
+		icons.push(new Icon("art/icons/iconOG.png", 96));
+		icons.push(new Icon("art/icons/iconOG.png", 128));
+		icons.push(new Icon("art/icons/iconOG.png", 196));
+		icons.push(new Icon("art/icons/iconOG.png", 256));
+		icons.push(new Icon("art/icons/iconOG.png", 196));
+		icons.push(new Icon("art/icons/iconOG.png", 256));
+		icons.push(new Icon("art/icons/icon600.png", 512));
+		icons.push(new Icon("art/icons/icon600.png", 768));
+		icons.push(new Icon("art/icons/icon600.png", 1024));
+		icons.push(new Icon("art/icons/iconOG.png"));
     }
 
 	public inline function printPreBuildInfo():Void {

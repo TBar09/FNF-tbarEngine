@@ -1,7 +1,9 @@
 package funkin.backend.util;
 
 #if(cpp && windows)
-import funkin.backend.external.CppBackend;
+import funkin.backend.external.native.Windows;
+#elseif(cpp && linux)
+import funkin.backend.external.native.Linux;
 #end
 
 #if hl
@@ -24,11 +26,15 @@ class NativeUtil
 		#end
 	}
 
-	#if(cpp && (windows || linux))
 	public static function obtainRAM():Int {
-		return CppBackend.obtainRAM();
+		#if(cpp && windows)
+		return Windows.obtainRAM();
+		#elseif(cpp && linux)
+		return Linux.obtainRAM();
+		#else
+		return -1;
+		#end
 	}
-	#end
 
 	#if(cpp && windows)
 	//Detects if you are currently using a certain version of windows
@@ -37,27 +43,27 @@ class NativeUtil
 	}
 
 	public static inline function setDarkMode() {
-		CppBackend.setWindowColorMode(true);
+		Windows.setWindowColorMode(true);
 	}
 
 	public static inline function setLightMode() {
-		CppBackend.setWindowColorMode(false);
+		Windows.setWindowColorMode(false);
 	}
 
 	public static function setWindowColorMode(isDarkMode:Bool = false, redrawHeader:Bool = false) {
-		CppBackend.setWindowColorMode(isDarkMode);
+		Windows.setWindowColorMode(isDarkMode);
 
 		if(redrawHeader) redrawWindowHeader();
 	}
 
 	public static function setWindowBorderColor(color:Array<Int>, setHeader:Bool = true, setBorder:Bool = false) {
-		if(color != null) CppBackend.setWindowBorderColor([color[0], color[1], color[2], color[3]], setHeader, setBorder);
-		else CppBackend.setWindowBorderColor([-1, -1, -1, -1], setHeader, setBorder);
+		if(color != null) Windows.setWindowBorderColor([color[0], color[1], color[2], color[3]], setHeader, setBorder);
+		else Windows.setWindowBorderColor([-1, -1, -1, -1], setHeader, setBorder);
 	}
 
 	public static function setWindowTitleColor(color:Array<Int>) {
-		if(color != null) CppBackend.setWindowTitleColor([color[0], color[1], color[2], color[3]]);
-		else CppBackend.setWindowTitleColor([-1, -1, -1, -1]);
+		if(color != null) Windows.setWindowTitleColor([color[0], color[1], color[2], color[3]]);
+		else Windows.setWindowTitleColor([-1, -1, -1, -1]);
 	}
 
 	public static function redrawWindowHeader() {
@@ -67,19 +73,18 @@ class NativeUtil
 	}
 
 	public static function allocConsole() {
-		CppBackend.allocConsole();
-		CppBackend.clearConsole();
+		Windows.allocConsole();
+		Windows.clearConsole();
 	}
 
 	public static function clearConsole() {
-		CppBackend.clearConsole();
+		Windows.clearConsole();
 	}
 	#end
 
-	public static function makeMessageBox(title:String, text:String,
-		?icon:MessageBoxIcon = MB_ICONINFORMATION, ?msgType:MessageBoxType = MB_OK):MessageBoxReturn {
+	public static function makeMessageBox(title:String, text:String, ?icon:MessageBoxIcon = MB_ICONINFORMATION, ?msgType:MessageBoxType = MB_OK):MessageBoxReturn {
 		#if (cpp && windows)
-		if(title != null && text != null) return CppBackend.makeMessageBox(title, text, icon, msgType);
+		if(title != null && text != null) return Windows.makeMessageBox(title, text, icon, msgType);
 		else {
 			trace('Error: "title" or "text" parameter is null.');
 			return ERROR;

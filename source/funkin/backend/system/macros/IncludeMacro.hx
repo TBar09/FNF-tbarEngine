@@ -13,6 +13,10 @@ final class IncludeMacro {
 		#if (VIDEOS_ALLOWED && hxvlc)
 		"hxvlc.flixel",
 		#end
+		#if SHADERS_ALLOWED
+		"funkin.shaders.GameShader",
+		#end
+
 		"funkin.objects",
 		"funkin.backend"
 	];
@@ -21,8 +25,8 @@ final class IncludeMacro {
 	public static function compile() {
 		#if macro
 		for(pack in addonClasses) {
-			Compiler.keep(pack);
 			Compiler.include(pack);
+			Compiler.keep(pack);
 		}
 		#end
 	}

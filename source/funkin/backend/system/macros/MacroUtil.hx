@@ -6,7 +6,7 @@ import haxe.macro.Context;
 import haxe.macro.Expr;
 #end
 
-class MacroUtil {
+final class MacroUtil {
 	/**
 	 * Generates a reflection-like call method expression, primarily for
 	 * `lime.system.CFFI.load`, since running it normally through scripts

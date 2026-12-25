@@ -518,7 +518,7 @@ class Paths
 	#if NDLL_ALLOWED
 	inline static public function ndll(key:String) {
 		#if MODS_ALLOWED
-		var file:String = modsNdll(key + "-" + backend.util.NdllUtil.os + ".ndll");
+		var file:String = modsNdll(key + "-" + funkin.backend.util.NdllUtil.os + ".ndll");
 		if(FileSystem.exists(file)) {
 			return file;
 		}

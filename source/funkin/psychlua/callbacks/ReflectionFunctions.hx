@@ -11,7 +11,7 @@ import funkin.substates.GameOverSubstate;
 
 class ReflectionFunctions
 {
-	public static inline var instanceStr:Dynamic = "##PSYCHLUA_STRINGTOOBJ";
+	public static final instanceStr:Dynamic = "##PSYCHLUA_STRINGTOOBJ";
 
 	public static function implement(funk:FunkinLua)
 	{
@@ -371,6 +371,6 @@ class ReflectionFunctions
 
 	public static function resolve(className:String, ?allowAbstracts:Bool = true):Null<Dynamic> {
 		var clsObj = Type.resolveClass(className);
-		return ((allowAbstracts && clsObj == null) ? Type.resolveClass('${className}_HSC') : clsObj);
+		return ((allowAbstracts && clsObj == null) ? LuaUtils.resolveAbstract(className) : clsObj);
 	}
 }

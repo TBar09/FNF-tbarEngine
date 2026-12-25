@@ -111,7 +111,7 @@ class FunkinVideo extends FlxVideoSprite {
 				game.startVideo(videoFile, skippable, loop);
 				return true;
 			} else {
-				psychlua.FunkinLua.luaTrace('startVideo: Video file not found: $videoFile', false, false, FlxColor.RED);
+				funkin.psychlua.FunkinLua.luaTrace('startVideo: Video file not found: $videoFile', false, false, FlxColor.RED);
 			}
 			return false;
 		});
